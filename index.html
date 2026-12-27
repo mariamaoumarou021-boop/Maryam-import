@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SinoNiger Import — Suivi Clients & Groupage</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            charcoal: '#18181b',
+            blush: {
+              50: '#fdf4f2',
+              100: '#faece9',
+              200: '#f5e6e8',
+            }
+          },
+          boxShadow: {
+            soft: '0 4px 20px -2px rgba(24, 24, 27, 0.04), 0 1px 4px -1px rgba(24, 24, 27, 0.03)',
+            card: '0 8px 30px -6px rgba(180, 120, 125, 0.09)',
+            pill: '0 6px 16px -4px rgba(24, 24, 27, 0.28)',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(165deg, #fdf4f2 0%, #f8ecea 48%, #f5e6e8 100%);
+      background-attachment: fixed;
+      color: #18181b;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    /* Masquer les barres de défilement horizontales sur les onglets/filtres */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    /* Animation douce pour les modals */
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-slide-up { animation: slideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1); }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .animate-fade-in { animation: fadeIn 0.2s ease-out; }
+    .header-glass {
+      background: rgba(253, 244, 242, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    .featured-dark-card {
+      background: radial-gradient(circle at 85% 20%, #382a2e 0%, #18181b 55%, #111113 100%);
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased pb-24">
+  <!-- Conteneur mobile-first centré -->
+  <div class="max-w-lg mx-auto min-h-screen flex flex-col relative">
+
+    <!-- ==================== EN-TÊTE FIXE COMPACT ==================== -->
+    <header class="sticky top-0 z-30 header-glass border-b border-black/[0.05] px-4 pt-3.5 pb-3">
+      <!-- Ligne 1 : Logo + Titre + Statut -->
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-full bg-charcoal text-white flex items-center justify-center font-extrabold text-sm tracking-tight shrink-0 shadow-pill relative overflow-hidden">
+            <span class="relative z-10">SN</span>
+            <span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-rose-300/40"></span>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 class="text-[17px] font-extrabold tracking-tight text-charcoal truncate">SinoNiger Import</h1>
+              <span id="onlineBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-100/90 text-emerald-800 shrink-0">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                <span id="onlineText">En ligne</span>
+              </span>
+            </div>
+            <p class="text-[11px] text-zinc-500 truncate">Sauvegarde auto • Groupage Chine → Niamey</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ligne 2 : Pilule Taux de change + Bouton + Nouvelle Commande -->
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <label class="inline-flex items-center gap-1.5 bg-white/95 border border-black/[0.06] rounded-full px-3 py-1.5 shadow-soft text-xs font-semibold text-zinc-600 cursor-pointer">
+          <span class="whitespace-nowrap">1 ¥ =</span>
+          <input id="rateInput" type="number" min="1" step="1" class="w-14 text-center bg-rose-50/90 text-charcoal font-bold rounded-full py-0.5 px-1.5 outline-none focus:ring-2 focus:ring-charcoal/20 tabular-nums" value="100" />
+          <span class="whitespace-nowrap">FCFA</span>
+        </label>
+
+        <button id="openNewOrderBtn" type="button" class="inline-flex items-center gap-2 bg-charcoal hover:bg-zinc-800 active:scale-[0.98] text-white text-xs sm:text-[13px] font-semibold px-4 py-2 rounded-full shadow-pill transition">
+          <span>+ Nouvelle Commande</span>
+          <span class="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-[11px] leading-none">+</span>
+        </button>
+      </div>
+
+      <!-- Ligne 3 : Barre d'onglets pilules -->
+      <nav class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" aria-label="Navigation principale">
+        <button data-tab="dashboard" class="tab-btn active-tab inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition shrink-0">
+          <span>📊</span>
+          <span>Tableau de bord</span>
+        </button>
+        <button data-tab="orders" class="tab-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition shrink-0">
+          <span>📦</span>
+          <span>Clients & Commandes</span>
+          <span id="navOrdersCount" class="ml-0.5 px-1.5 py-0.2 rounded-full text-[11px] font-bold bg-rose-100 text-charcoal tabular-nums">0</span>
+        </button>
+        <button data-tab="recap" class="tab-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition shrink-0">
+          <span>🛍️</span>
+          <span>Récap Articles</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- ==================== CONTENU PRINCIPAL ==================== -->
+    <main class="flex-1 px-4 pt-4 space-y-4">
+
+      <!-- ========= VUE 1 : TABLEAU DE BORD ========= -->
+      <section id="view-dashboard" class="space-y-4 animate-fade-in">
+        <div class="flex items-center justify-between px-0.5">
+          <h2 class="text-[15px] font-bold text-charcoal flex items-center gap-1.5">
+            <span>📊</span> Synthèse du Groupage
+          </h2>
+          <span class="text-[11px] font-medium text-zinc-500">Groupage actif</span>
+        </div>
+
+        <!-- Carte CA Clients -->
+        <div class="bg-white/95 rounded-3xl p-5 shadow-card border border-white">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-1">Chiffre d'affaires clients</p>
+          <p id="kpiRevenue" class="text-[28px] leading-tight font-extrabold text-charcoal tabular-nums">0 FCFA</p>
+          <p id="kpiRevenueSub" class="text-xs text-zinc-500 mt-1.5 font-medium">0 clientes • 0 articles commandés</p>
+        </div>
+
+        <!-- Deux cartes côte à côte : Encaissé / Reste -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-white/95 rounded-3xl p-4 shadow-card border border-white">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1 leading-snug">Déjà encaissé<br/>(acomptes)</p>
+            <p id="kpiCollected" class="text-lg font-extrabold text-emerald-700 tabular-nums mt-1">0 FCFA</p>
+            <p class="text-[11px] text-zinc-400 mt-1">Airtel Money, Espèces</p>
+          </div>
+          <div class="bg-white/95 rounded-3xl p-4 shadow-card border border-white">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1 leading-snug">Reste à<br/>percevoir</p>
+            <p id="kpiRemaining" class="text-lg font-extrabold text-rose-600 tabular-nums mt-1">0 FCFA</p>
+            <p id="kpiUnpaidClients" class="text-[11px] text-rose-500/80 mt-1 font-medium">0 à relancer</p>
+          </div>
+        </div>
+
+        <!-- Carte vedette noire : Bénéfice Net Estimé -->
+        <div class="featured-dark-card rounded-3xl p-5 text-white shadow-pill relative overflow-hidden">
+          <div class="absolute -right-6 -top-8 w-28 h-28 rounded-full bg-rose-300/15 blur-xl"></div>
+          <div class="relative z-10 flex items-end justify-between gap-3">
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-wider text-zinc-300/90 mb-1">Bénéfice net estimé</p>
+              <p id="kpiProfit" class="text-[28px] leading-tight font-extrabold tabular-nums">0 FCFA</p>
+              <p id="kpiProfitSub" class="text-xs text-zinc-300 mt-1.5 font-medium">Marge moyenne : 0%</p>
+            </div>
+            <button type="button" onclick="switchTab('orders')" class="text-xs font-semibold text-white/90 hover:text-white underline-offset-4 hover:underline whitespace-nowrap pb-0.5">
+              Détails →
+            </button>
+          </div>
+        </div>
+
+        <!-- Suivi des Commandes par Étape -->
+        <div class="bg-white/95 rounded-3xl p-4 shadow-card border border-white">
+          <h3 class="text-sm font-bold text-charcoal mb-3 px-1">Suivi des Commandes par Étape</h3>
+          <div id="statusBreakdownList" class="space-y-2">
+            <!-- Injecté par JS -->
+          </div>
+        </div>
+
+        <!-- Alertes & Relances (Reste à payer) -->
+        <div class="bg-white/95 rounded-3xl p-4 shadow-card border border-white">
+          <div class="flex items-center justify-between mb-3 px-1">
+            <h3 class="text-sm font-bold text-charcoal flex items-center gap-1.5">
+              <span>⚠️</span> Alertes & Relances (Reste à payer)
+            </h3>
+            <span id="alertsCountBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 tabular-nums">0</span>
+          </div>
+          <div id="alertsList" class="divide-y divide-zinc-100">
+            <!-- Injecté par JS -->
+          </div>
+        </div>
+
+        <!-- Top Articles les plus commandés -->
+        <div class="bg-white/95 rounded-3xl p-4 shadow-card border border-white">
+          <h3 class="text-sm font-bold text-charcoal mb-3 px-1 flex items-center gap-1.5">
+            <span>🔥</span> Top Articles les plus commandés
+          </h3>
+          <div id="topArticlesList" class="space-y-2.5">
+            <!-- Injecté par JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ========= VUE 2 : CLIENTS & COMMANDES ========= -->
+      <section id="view-orders" class="hidden space-y-3.5 animate-fade-in">
+        <!-- Barre de recherche -->
+        <div class="relative">
+          <svg class="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z"/>
+          </svg>
+          <input id="searchOrdersInput" type="text" placeholder="Rechercher cliente, numéro ou article..." class="w-full bg-white/95 rounded-2xl pl-10 pr-4 py-2.5 text-sm shadow-soft border border-white focus:outline-none focus:ring-2 focus:ring-charcoal/20" />
+        </div>
+
+        <!-- Filtres rapides en pilules -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <button data-filter="all" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-charcoal text-white shadow-soft">Tous</button>
+          <button data-filter="acompte" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white/90 text-zinc-700 border border-black/[0.05]">Acomptes</button>
+          <button data-filter="impaye" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white/90 text-zinc-700 border border-black/[0.05]">Impayés</button>
+          <button data-filter="paye" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white/90 text-zinc-700 border border-black/[0.05]">Payés</button>
+          <button data-filter="livre" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white/90 text-zinc-700 border border-black/[0.05]">Livrés</button>
+        </div>
+
+        <!-- Mini synthèse filtrée -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-white/90 rounded-2xl px-3.5 py-2.5 shadow-soft border border-white">
+            <p class="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">Commandes affichées</p>
+            <p id="filteredCountText" class="text-sm font-extrabold text-charcoal tabular-nums">0 commandes</p>
+          </div>
+          <div class="bg-white/90 rounded-2xl px-3.5 py-2.5 shadow-soft border border-white">
+            <p class="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">Reste à encaisser</p>
+            <p id="filteredRemainingText" class="text-sm font-extrabold text-rose-600 tabular-nums">0 FCFA</p>
+          </div>
+        </div>
+
+        <!-- Liste des cartes commandes -->
+        <div id="ordersListContainer" class="space-y-3">
+          <!-- Injecté par JS -->
+        </div>
+      </section>
+
+      <!-- ========= VUE 3 : RÉCAP ARTICLES (ACHATS CHINE) ========= -->
+      <section id="view-recap" class="hidden space-y-3.5 animate-fade-in">
+        <!-- En-tête récap -->
+        <div class="bg-white/95 rounded-3xl p-4 shadow-card border border-white">
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-wider text-zinc-500">Total articles à commander</p>
+              <p id="recapTotalPieces" class="text-2xl font-extrabold text-charcoal tabular-nums mt-0.5">0 pièces</p>
+              <p id="recapTotalArticles" class="text-xs text-zinc-500 mt-0.5">0 références distinctes</p>
+            </div>
+            <button id="copySupplierBtn" type="button" class="inline-flex items-center gap-1.5 bg-charcoal hover:bg-zinc-800 active:scale-95 text-white text-xs font-semibold px-3.5 py-2 rounded-full shadow-pill transition shrink-0">
+              <span>📋</span>
+              <span>Copier la liste</span>
+            </button>
+          </div>
+
+          <!-- Filtre par statut logistique -->
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1">
+            <button data-recap-status="À commander" class="recap-status-btn px-3 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap bg-charcoal text-white transition">Achat programmé</button>
+            <button data-recap-status="all" class="recap-status-btn px-3 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap bg-zinc-100 text-zinc-700 transition">Tous les statuts</button>
+            <button data-recap-status="Commandé" class="recap-status-btn px-3 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap bg-zinc-100 text-zinc-700 transition">Commandé</button>
+            <button data-recap-status="En transit" class="recap-status-btn px-3 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap bg-zinc-100 text-zinc-700 transition">En transit</button>
+            <button data-recap-status="Arrivé à Niamey" class="recap-status-btn px-3 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap bg-zinc-100 text-zinc-700 transition">Arrivé à Niamey</button>
+          </div>
+        </div>
+
+        <!-- Liste des articles regroupés -->
+        <div id="recapArticlesContainer" class="space-y-3">
+          <!-- Injecté par JS -->
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== MODAL NOUVELLE / ÉDITER COMMANDE ==================== -->
+  <div id="orderModal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-black/45 backdrop-blur-xs" onclick="closeOrderModal()"></div>
+    <div class="absolute inset-x-0 bottom-0 sm:inset-0 sm:flex sm:items-center sm:justify-center pointer-events-none">
+      <div class="pointer-events-auto bg-[#fdf7f5] w-full sm:max-w-lg max-h-[92vh] rounded-t-[28px] sm:rounded-[28px] shadow-2xl flex flex-col animate-slide-up overflow-hidden">
+        <!-- Header modal -->
+        <div class="flex items-center justify-between px-5 py-4 bg-white border-b border-black/[0.05]">
+          <h2 id="orderModalTitle" class="text-base font-extrabold text-charcoal">Nouvelle Commande</h2>
+          <button type="button" onclick="closeOrderModal()" class="w-8 h-8 rounded-full bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center text-zinc-600 font-bold transition">✕</button>
+        </div>
+
+        <!-- Formulaire scrollable -->
+        <form id="orderForm" class="overflow-y-auto px-5 py-4 space-y-4 flex-1">
+          <input type="hidden" id="editOrderId" value="" />
+
+          <!-- Section Client -->
+          <div class="bg-white rounded-2xl p-4 shadow-soft border border-black/[0.04] space-y-3">
+            <p class="text-xs font-bold uppercase tracking-wider text-zinc-500">Cliente</p>
+            <div>
+              <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Choisir une cliente existante (optionnel)</label>
+              <select id="existingClientSelect" class="w-full rounded-xl bg-zinc-50 border border-zinc-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-charcoal/20">
+                <option value="">+ Nouvelle cliente</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Nom complet *</label>
+                <input id="clientNameInput" type="text" required placeholder="Ex: Amina Boubacar" class="w-full rounded-xl bg-zinc-50 border border-zinc-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-charcoal/20" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">WhatsApp *</label>
+                <input id="clientPhoneInput" type="tel" required placeholder="+227 96 45 12 34" class="w-full rounded-xl bg-zinc-50 border border-zinc-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-charcoal/20 tabular-nums" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Section Articles -->
+          <div class="bg-white rounded-2xl p-4 shadow-soft border border-black/[0.04] space-y-3">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-bold uppercase tracking-wider text-zinc-500">Articles commandés</p>
+              <button type="button" id="addItemRowBtn" class="text-xs font-bold text-charcoal bg-rose-100 hover:bg-rose-200 px-2.5 py-1 rounded-full transition">+ Ajouter un article</button>
+            </div>
+            <div id="itemRowsContainer" class="space-y-3">
+              <!-- Lignes dynamiques injectées par JS -->
+            </div>
+          </div>
+
+          <!-- Résumé automatique -->
+          <div class="bg-charcoal text-white rounded-2xl p-4 flex items-center justify-between">
+            <div>
+              <p class="text-[11px] text-zinc-300 font-medium">Total commande</p>
+              <p id="modalTotalSale" class="text-xl font-extrabold tabular-nums">0 FCFA</p>
+            </div>
+            <div class="text-right">
+              <p class="text-[11px] text-zinc-300 font-medium">Bénéfice estimé</p>
+              <p id="modalTotalProfit" class="text-lg font-extrabold text-emerald-400 tabular-nums">+0 FCFA</p>
+            </div>
+          </div>
+
+          <!-- Section Paiement & Statut -->
+          <div class="bg-white rounded-2xl p-4 shadow-soft border border-black/[0.04] space-y-3">
+            <p class="text-xs font-bold uppercase tracking-wider text-zinc-500">Paiement & Suivi</p>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Acompte versé (FCFA)</label>
+                <input id="paidAmountInput" type="number" min="0" step="100" value="0" class="w-full rounded-xl bg-zinc-50 border border-zinc-200 px-3 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-charcoal/20 tabular-nums" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Mode de paiement</label>
+                <select id="paymentMethodInput" class="w-full rounded-xl bg-zinc-50 border border-zinc-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-charcoal/20">
+                  <option value="Airtel Money">Airtel Money</option>
+                  <option value="Espèces">Espèces</option>
+                  <option value="Virement">Virement</option>
+                  <option value="Autre">Autre</option>
+                </select>
+              </div>
+            </div>
+            <div class="flex items-center justify-between bg-rose-50 rounded-xl px-3 py-2">
+              <span class="text-xs font-semibold text-zinc-700">Reste à payer :</span>
+              <span id="modalRemaining" class="text-sm font-extrabold text-rose-600 tabular-nums">0 FCFA</span>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Statut logistique</label>
+              <select id="orderStatusInput" class="w-full rounded-xl bg-zinc-50 border border-zinc-200 px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-charcoal/20">
+                <option value="Achat programmé">📅 Achat programmé</option>
+                <option value="Commandé">🛒 Commandé</option>
+                <option value="En transit">✈️ En transit</option>
+                <option value="Arrivé à Niamey">✅ Arrivé à Niamey</option>
+                <option value="Livré">🎉 Livré</option>
+              </select>
+            </div>
+          </div>
+
+          <button type="submit" class="w-full bg-charcoal hover:bg-zinc-800 active:scale-[0.99] text-white font-bold text-sm py-3.5 rounded-full shadow-pill transition">
+            Enregistrer la Commande
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL PAIEMENT RAPIDE ==================== -->
+  <div id="paymentModal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-black/45 backdrop-blur-xs" onclick="closePaymentModal()"></div>
+    <div class="absolute inset-0 flex items-center justify-center p-4 pointer-events-none">
+      <div class="pointer-events-auto bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4 animate-slide-up">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-extrabold text-charcoal">Ajouter un paiement</h3>
+          <button type="button" onclick="closePaymentModal()" class="w-8 h-8 rounded-full bg-zinc-100 flex items-center justify-center text-zinc-600 font-bold">✕</button>
+        </div>
+        <div class="bg-blush-50 rounded-2xl p-3 text-xs space-y-1">
+          <p id="payModalClient" class="font-bold text-charcoal text-sm"></p>
+          <div class="flex justify-between text-zinc-600">
+            <span>Total commande :</span>
+            <span id="payModalTotal" class="font-semibold tabular-nums"></span>
+          </div>
+          <div class="flex justify-between text-rose-600 font-bold">
+            <span>Reste actuel :</span>
+            <span id="payModalRemaining" class="tabular-nums"></span>
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Montant versé aujourd'hui (FCFA)</label>
+          <input id="quickPayAmount" type="number" min="0" step="100" class="w-full rounded-xl bg-zinc-50 border border-zinc-200 px-3 py-2.5 text-base font-extrabold focus:outline-none focus:ring-2 focus:ring-charcoal/20 tabular-nums" />
+          <button type="button" id="payAllBtn" class="mt-2 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1 rounded-full transition">Tout solder maintenant</button>
+        </div>
+        <input type="hidden" id="payOrderId" value="" />
+        <div class="flex gap-2">
+          <button type="button" onclick="closePaymentModal()" class="flex-1 py-2.5 rounded-full bg-zinc-100 text-zinc-700 text-xs font-bold">Annuler</button>
+          <button type="button" id="confirmPayBtn" class="flex-1 py-2.5 rounded-full bg-charcoal text-white text-xs font-bold shadow-pill">Valider</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL CONFIRMATION SUPPRESSION ==================== -->
+  <div id="deleteModal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-black/45 backdrop-blur-xs" onclick="closeDeleteModal()"></div>
+    <div class="absolute inset-0 flex items-center justify-center p-4 pointer-events-none">
+      <div class="pointer-events-auto bg-white w-full max-w-xs rounded-3xl p-5 shadow-2xl space-y-4 text-center animate-slide-up">
+        <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-xl mx-auto">🗑️</div>
+        <div>
+          <h3 class="text-base font-extrabold text-charcoal">Supprimer cette commande ?</h3>
+          <p id="deleteModalText" class="text-xs text-zinc-500 mt-1">Cette action retirera la commande de votre groupage.</p>
+        </div>
+        <input type="hidden" id="deleteOrderId" value="" />
+        <div class="flex gap-2">
+          <button type="button" onclick="closeDeleteModal()" class="flex-1 py-2.5 rounded-full bg-zinc-100 text-zinc-700 text-xs font-bold">Annuler</button>
+          <button type="button" id="confirmDeleteBtn" class="flex-1 py-2.5 rounded-full bg-rose-600 text-white text-xs font-bold">Supprimer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] hidden bg-charcoal text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-pill whitespace-nowrap"></div>
+
+  <!-- ==================== SCRIPT PRINCIPAL ==================== -->
+  <script>
+    const STORAGE_KEY = 'sinoniger_import_orders_v1';
+    const RATE_KEY = 'sinoniger_import_rate_v1';
+
+    const STATUSES = [
+      { key: 'Achat programmé', icon: '📅', bg: 'bg-amber-100/90', text: 'text-amber-800' },
+      { key: 'Commandé', icon: '🛒', bg: 'bg-orange-100/90', text: 'text-orange-800' },
+      { key: 'En transit', icon: '✈️', bg: 'bg-sky-100/90', text: 'text-sky-800' },
+      { key: 'Arrivé à Niamey', icon: '✅', bg: 'bg-emerald-100/90', text: 'text-emerald-800' },
+      { key: 'Livré', icon: '🎉', bg: 'bg-teal-100/90', text: 'text-teal-800' }
+    ];
+
+    // Données de démonstration réalistes (FCFA / Niamey)
+    const DEFAULT_ORDERS = [
+      {
+        id: 'ord-1',
+        clientName: 'Amina Boubacar',
+        clientPhone: '+227 96 45 12 34',
+        items: [
+          { name: 'Robe plissée satin', variant: 'Rouge - Taille M', qty: 2, unitPrice: 8500, unitProfit: 2400 },
+          { name: 'Pochette soirée dorée', variant: 'Dorée', qty: 1, unitPrice: 4500, unitProfit: 1300 }
+        ],
+        paidAmount: 10000,
+        paymentMethod: 'Airtel Money',
+        status: 'Achat programmé',
+        createdAt: Date.now() - 86400000 * 3
+      },
+      {
+        id: 'ord-2',
+        clientName: 'Moussa Ibrahim',
+        clientPhone: '+227 90 12 78 56',
+        items: [
+          { name: 'Baskets Sport respirantes', variant: 'Blanc - Taille 42', qty: 1, unitPrice: 14500, unitProfit: 3800 }
+        ],
+        paidAmount: 14500,
+        paymentMethod: 'Espèces',
+        status: 'Arrivé à Niamey',
+        createdAt: Date.now() - 86400000 * 6
+      },
+      {
+        id: 'ord-3',
+        clientName: 'Fatima Amadou',
+        clientPhone: '+227 88 34 56 11',
+        items: [
+          { name: 'Gaine amincissante', variant: 'Noir - Taille L', qty: 2, unitPrice: 6500, unitProfit: 1800 },
+          { name: 'Robe plissée satin', variant: 'Noir - Taille L', qty: 1, unitPrice: 8500, unitProfit: 2400 }
+        ],
+        paidAmount: 0,
+        paymentMethod: 'Airtel Money',
+        status: 'Achat programmé',
+        createdAt: Date.now() - 86400000 * 2
+      },
+      {
+        id: 'ord-4',
+        clientName: 'Ramatou Garba',
+        clientPhone: '+227 97 22 09 41',
+        items: [
+          { name: 'Gaine amincissante', variant: 'Beige - Taille XL', qty: 2, unitPrice: 6500, unitProfit: 1800 }
+        ],
+        paidAmount: 5000,
+        paymentMethod: 'Airtel Money',
+        status: 'Commandé',
+        createdAt: Date.now() - 86400000 * 4
+      },
+      {
+        id: 'ord-5',
+        clientName: 'Zeinabou Sani',
+        clientPhone: '+227 94 55 81 02',
+        items: [
+          { name: 'Robe plissée satin', variant: 'Rouge - Taille M', qty: 1, unitPrice: 8500, unitProfit: 2400 },
+          { name: 'Sac à main croco', variant: 'Noir', qty: 1, unitPrice: 12000, unitProfit: 3200 }
+        ],
+        paidAmount: 20500,
+        paymentMethod: 'Virement',
+        status: 'En transit',
+        createdAt: Date.now() - 86400000 * 5
+      },
+      {
+        id: 'ord-6',
+        clientName: 'Hadiza Issaka',
+        clientPhone: '+227 91 67 23 89',
+        items: [
+          { name: 'Baskets Sport respirantes', variant: 'Blanc - Taille 39', qty: 1, unitPrice: 14500, unitProfit: 3800 },
+          { name: 'Gaine amincissante', variant: 'Noir - Taille L', qty: 1, unitPrice: 6500, unitProfit: 1800 }
+        ],
+        paidAmount: 21000,
+        paymentMethod: 'Espèces',
+        status: 'Livré',
+        createdAt: Date.now() - 86400000 * 9
+      }
+    ];
+
+    let orders = [];
+    let currentTab = 'dashboard';
+    let currentOrderFilter = 'all';
+    let currentRecapStatus = 'À commander';
+
+    // ==================== UTILITAIRES ====================
+    function formatFCFA(amount) {
+      return Math.round(Number(amount) || 0).toLocaleString('fr-FR') + ' FCFA';
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    function cleanPhoneForWhatsApp(phone) {
+      const digits = String(phone || '').replace(/\D/g, '');
+      if (digits.startsWith('227')) return digits;
+      if (digits.length === 8) return '227' + digits;
+      return digits;
+    }
+
+    function getOrderTotals(order) {
+      let totalSale = 0;
+      let totalProfit = 0;
+      let totalQty = 0;
+      (order.items || []).forEach(it => {
+        const q = Number(it.qty) || 0;
+        totalSale += q * (Number(it.unitPrice) || 0);
+        totalProfit += q * (Number(it.unitProfit) || 0);
+        totalQty += q;
+      });
+      const paid = Math.min(totalSale, Math.max(0, Number(order.paidAmount) || 0));
+      const remaining = Math.max(0, totalSale - paid);
+      let payStatus = 'impaye';
+      if (remaining === 0 && totalSale > 0) payStatus = 'paye';
+      else if (paid > 0 && remaining > 0) payStatus = 'acompte';
+      return { totalSale, totalProfit, totalQty, paid, remaining, payStatus };
+    }
+
+    function getStatusMeta(status) {
+      return STATUSES.find(s => s.key === status) || STATUSES[0];
+    }
+
+    function showToast(message) {
+      const el = document.getElementById('toast');
+      el.textContent = message;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    // ==================== PERSISTANCE LOCALSTORAGE ====================
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            orders = parsed;
+          } else {
+            orders = DEFAULT_ORDERS;
+          }
+        } else {
+          orders = DEFAULT_ORDERS;
+          saveData();
+        }
+        const savedRate = localStorage.getItem(RATE_KEY);
+        if (savedRate) document.getElementById('rateInput').value = savedRate;
+      } catch (e) {
+        orders = DEFAULT_ORDERS;
+      }
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+      } catch (e) {
+        showToast('Impossible de sauvegarder localement');
+      }
+    }
+
+    // ==================== STATUT EN LIGNE / HORS LIGNE ====================
+    function updateOnlineStatus() {
+      const badge = document.getElementById('onlineBadge');
+      const text = document.getElementById('onlineText');
+      if (navigator.onLine) {
+        badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-100/90 text-emerald-800 shrink-0';
+        badge.querySelector('span').className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+        text.textContent = 'En ligne';
+      } else {
+        badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-zinc-200 text-zinc-700 shrink-0';
+        badge.querySelector('span').className = 'w-1.5 h-1.5 rounded-full bg-zinc-500';
+        text.textContent = 'Hors ligne';
+      }
+    }
+
+    // ==================== NAVIGATION PAR ONGLETS ====================
+    function switchTab(tab) {
+      currentTab = tab;
+      ['dashboard', 'orders', 'recap'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tab;
+        if (isActive) {
+          btn.className = 'tab-btn active-tab inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition shrink-0 bg-charcoal text-white shadow-pill';
+        } else {
+          btn.className = 'tab-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition shrink-0 bg-white/75 text-zinc-700 hover:bg-white border border-black/[0.04]';
+        }
+      });
+      renderAll();
+    }
+
+    // ==================== RENDU GLOBAL ====================
+    function renderAll() {
+      document.getElementById('navOrdersCount').textContent = orders.length;
+      renderDashboard();
+      renderOrders();
+      renderRecap();
+    }
+
+    // ==================== VUE 1 : TABLEAU DE BORD ====================
+    function renderDashboard() {
+      let totalRevenue = 0;
+      let totalCollected = 0;
+      let totalRemaining = 0;
+      let totalProfit = 0;
+      let totalPieces = 0;
+      const clientSet = new Set();
+      const unpaidOrders = [];
+      const statusCounts = {};
+      STATUSES.forEach(s => statusCounts[s.key] = { orders: 0, pieces: 0 });
+      const articleMap = {};
+
+      orders.forEach(order => {
+        const t = getOrderTotals(order);
+        totalRevenue += t.totalSale;
+        totalCollected += t.paid;
+        totalRemaining += t.remaining;
+        totalProfit += t.totalProfit;
+        totalPieces += t.totalQty;
+        clientSet.add(order.clientName.trim().toLowerCase());
+
+        if (t.remaining > 0) unpaidOrders.push({ order, totals: t });
+
+        if (!statusCounts[order.status]) statusCounts[order.status] = { orders: 0, pieces: 0 };
+        statusCounts[order.status].orders += 1;
+        statusCounts[order.status].pieces += t.totalQty;
+
+        (order.items || []).forEach(it => {
+          const key = it.name.trim();
+          if (!articleMap[key]) articleMap[key] = { name: key, qty: 0, clients: new Set() };
+          articleMap[key].qty += Number(it.qty) || 0;
+          articleMap[key].clients.add(order.clientName.trim());
+        });
+      });
+
+      const avgMargin = totalRevenue > 0 ? ((totalProfit / totalRevenue) * 100).toFixed(1) : '0';
+
+      document.getElementById('kpiRevenue').textContent = formatFCFA(totalRevenue);
+      document.getElementById('kpiRevenueSub').textContent = `${clientSet.size} cliente${clientSet.size > 1 ? 's' : ''} • ${totalPieces} article${totalPieces > 1 ? 's' : ''} commandé${totalPieces > 1 ? 's' : ''}`;
+      document.getElementById('kpiCollected').textContent = formatFCFA(totalCollected);
+      document.getElementById('kpiRemaining').textContent = formatFCFA(totalRemaining);
+      document.getElementById('kpiUnpaidClients').textContent = `${unpaidOrders.length} à relancer`;
+      document.getElementById('kpiProfit').textContent = formatFCFA(totalProfit);
+      document.getElementById('kpiProfitSub').textContent = `Marge moyenne : +${avgMargin}% • ${clientSet.size} clients actifs`;
+
+      // Suivi des étapes
+      const statusHtml = STATUSES.map(s => {
+        const c = statusCounts[s.key] || { orders: 0, pieces: 0 };
+        return `
+          <button type="button" onclick="jumpToStatusFilter('${escapeHtml(s.key)}')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-2xl bg-zinc-50/90 hover:bg-rose-50/70 transition text-left">
+            <div class="flex items-center gap-2.5">
+              <span class="text-base">${s.icon}</span>
+              <span class="text-xs font-semibold text-charcoal">${escapeHtml(s.key)}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${s.bg} ${s.text} tabular-nums">${c.orders} cmd</span>
+              <span class="text-[11px] text-zinc-500 font-medium tabular-nums w-14 text-right">${c.pieces} art.</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+      document.getElementById('statusBreakdownList').innerHTML = statusHtml;
+
+      // Alertes & relances
+      unpaidOrders.sort((a, b) => b.totals.remaining - a.totals.remaining);
+      document.getElementById('alertsCountBadge').textContent = unpaidOrders.length;
+      if (unpaidOrders.length === 0) {
+        document.getElementById('alertsList').innerHTML = `<p class="text-xs text-emerald-700 font-medium py-3 text-center">🎉 Toutes les commandes sont soldées !</p>`;
+      } else {
+        document.getElementById('alertsList').innerHTML = unpaidOrders.map(({ order, totals }) => {
+          const waMsg = encodeURIComponent(`Bonjour ${order.clientName}, petit rappel concernant votre commande SinoNiger Import (${order.items.map(i => `${i.qty}× ${i.name}`).join(', ')}). Il reste un solde de ${formatFCFA(totals.remaining)} à régler. Merci et excellente journée !`);
+          const waLink = `https://wa.me/${cleanPhoneForWhatsApp(order.clientPhone)}?text=${waMsg}`;
+          return `
+            <div class="py-3 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-sm font-bold text-charcoal truncate">${escapeHtml(order.clientName)}</p>
+                <p class="text-xs font-semibold text-rose-600 tabular-nums">Reste : ${formatFCFA(totals.remaining)}</p>
+                <p class="text-[11px] text-zinc-500 tabular-nums">${totals.paid === 0 ? 'Impayé (0 FCFA versé)' : `Acompte versé : ${formatFCFA(totals.paid)}`}</p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="openPaymentModal('${order.id}')" class="px-2.5 py-1.5 rounded-full bg-zinc-100 hover:bg-zinc-200 text-[11px] font-bold text-charcoal transition">Solder</button>
+                <a href="${waLink}" target="_blank" rel="noopener noreferrer" title="Relancer sur WhatsApp" class="w-9 h-9 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-700 flex items-center justify-center transition">
+                  <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2m.01 1.67c2.2 0 4.26.86 5.82 2.42a8.225 8.225 0 0 1 2.41 5.83c0 4.54-3.7 8.23-8.24 8.23-1.48 0-2.93-.39-4.19-1.15l-.3-.17-3.12.82.83-3.04-.2-.32a8.188 8.188 0 0 1-1.26-4.38c.01-4.54 3.7-8.24 8.25-8.24m4.52 11.4c-.25-.12-1.47-.72-1.7-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.24-1.47-1.38-1.72-.14-.25-.02-.38.11-.51.11-.11.25-.29.37-.43.12-.15.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.15-1.18-.06-.1-.23-.16-.48-.29Z"/></svg>
+                </a>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Top articles
+      const topArticles = Object.values(articleMap).sort((a, b) => b.qty - a.qty).slice(0, 5);
+      if (topArticles.length === 0) {
+        document.getElementById('topArticlesList').innerHTML = `<p class="text-xs text-zinc-500 text-center py-2">Aucun article pour le moment.</p>`;
+      } else {
+        document.getElementById('topArticlesList').innerHTML = topArticles.map((art, idx) => `
+          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-zinc-50/90">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-6 h-6 rounded-full bg-rose-100 text-charcoal text-[11px] font-extrabold flex items-center justify-center shrink-0">${idx + 1}</span>
+              <p class="text-xs font-bold text-charcoal truncate">${escapeHtml(art.name)}</p>
+            </div>
+            <span class="text-[11px] font-semibold text-zinc-600 whitespace-nowrap tabular-nums">${art.qty} pcs • ${art.clients.size} cl.</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    function jumpToStatusFilter(statusKey) {
+      switchTab('orders');
+      if (statusKey === 'Livré') {
+        setOrderFilter('livre');
+      } else {
+        setOrderFilter('all');
+      }
+      showToast(`Vue filtrée : ${statusKey}`);
+    }
+
+    // ==================== VUE 2 : CLIENTS & COMMANDES ====================
+    function setOrderFilter(filter) {
+      currentOrderFilter = filter;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        if (btn.dataset.filter === filter) {
+          btn.className = 'filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-charcoal text-white shadow-soft';
+        } else {
+          btn.className = 'filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-white/90 text-zinc-700 border border-black/[0.05]';
+        }
+      });
+      renderOrders();
+    }
+
+    function renderOrders() {
+      const q = (document.getElementById('searchOrdersInput').value || '').trim().toLowerCase();
+      const filtered = orders.filter(order => {
+        const t = getOrderTotals(order);
+        if (currentOrderFilter === 'acompte' && t.payStatus !== 'acompte') return false;
+        if (currentOrderFilter === 'impaye' && t.payStatus !== 'impaye') return false;
+        if (currentOrderFilter === 'paye' && t.payStatus !== 'paye') return false;
+        if (currentOrderFilter === 'livre' && order.status !== 'Livré') return false;
+
+        if (!q) return true;
+        const matchClient = order.clientName.toLowerCase().includes(q) || (order.clientPhone || '').toLowerCase().includes(q);
+        const matchArticle = (order.items || []).some(i => i.name.toLowerCase().includes(q) || (i.variant || '').toLowerCase().includes(q));
+        return matchClient || matchArticle;
+      }).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+      let sumRem = 0;
+      filtered.forEach(o => sumRem += getOrderTotals(o).remaining);
+      document.getElementById('filteredCountText').textContent = `${filtered.length} commande${filtered.length > 1 ? 's' : ''}`;
+      document.getElementById('filteredRemainingText').textContent = formatFCFA(sumRem);
+
+      const container = document.getElementById('ordersListContainer');
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white/90 rounded-3xl p-8 text-center shadow-soft border border-white">
+            <p class="text-2xl mb-2">📭</p>
+            <p class="text-sm font-bold text-charcoal">Aucune commande trouvée</p>
+            <p class="text-xs text-zinc-500 mt-1">Essaie un autre filtre ou ajoute une nouvelle commande.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(order => {
+        const t = getOrderTotals(order);
+        const statusMeta = getStatusMeta(order.status);
+        let payBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 shrink-0">Impayé</span>`;
+        if (t.payStatus === 'paye') {
+          payBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700 shrink-0">Payé</span>`;
+        } else if (t.payStatus === 'acompte') {
+          payBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 shrink-0">Acompte</span>`;
+        }
+
+        const waMsg = encodeURIComponent(`Bonjour ${order.clientName}, concernant votre commande SinoNiger Import (${order.items.map(i => `${i.qty}× ${i.name}`).join(', ')}). Statut actuel : ${order.status}.${t.remaining > 0 ? ` Reste à régler : ${formatFCFA(t.remaining)}.` : ' Commande soldée, merci !'}`);
+        const waLink = `https://wa.me/${cleanPhoneForWhatsApp(order.clientPhone)}?text=${waMsg}`;
+
+        const itemsSummary = (order.items || []).map(it => `
+          <li class="flex items-center justify-between text-xs gap-2">
+            <span class="text-zinc-700 truncate">• <strong class="text-charcoal">${escapeHtml(it.name)}</strong> ${it.variant ? `<span class="text-zinc-400">(${escapeHtml(it.variant)})</span>` : ''}</span>
+            <span class="font-bold text-charcoal shrink-0 tabular-nums">×${it.qty}</span>
+          </li>
+        `).join('');
+
+        return `
+          <article class="bg-white/95 rounded-3xl p-4 shadow-card border border-white space-y-3">
+            <!-- Ligne cliente + badge -->
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <h3 class="text-[15px] font-extrabold text-charcoal truncate">${escapeHtml(order.clientName)}</h3>
+                <p class="text-[11px] text-zinc-500 tabular-nums">${escapeHtml(order.clientPhone)} • ${escapeHtml(order.paymentMethod || 'Airtel Money')}</p>
+              </div>
+              ${payBadge}
+            </div>
+
+            <!-- Liste des articles -->
+            <ul class="bg-blush-50/75 rounded-2xl px-3 py-2.5 space-y-1">
+              ${itemsSummary}
+            </ul>
+
+            <!-- Totaux -->
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs px-0.5">
+              <div>
+                <span class="text-zinc-500">Total :</span>
+                <strong class="text-charcoal tabular-nums">${formatFCFA(t.totalSale)}</strong>
+                <span class="text-zinc-400 mx-1">•</span>
+                <span class="text-emerald-700 font-semibold tabular-nums">Reçu : ${formatFCFA(t.paid)}</span>
+              </div>
+              ${t.remaining > 0 ? `<span class="px-2.5 py-0.5 rounded-full bg-rose-100/90 text-rose-700 font-bold text-[11px] tabular-nums">Reste : ${formatFCFA(t.remaining)}</span>` : `<span class="text-[11px] font-bold text-emerald-700">✓ Soldé</span>`}
+            </div>
+
+            <!-- Sélecteur de statut + actions -->
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-zinc-100">
+              <select onchange="updateOrderStatus('${order.id}', this.value)" class="rounded-full px-3 py-1.5 text-[11px] font-bold border-0 ${statusMeta.bg} ${statusMeta.text} focus:outline-none focus:ring-2 focus:ring-charcoal/20 cursor-pointer">
+                ${STATUSES.map(s => `<option value="${s.key}" ${order.status === s.key ? 'selected' : ''}>${s.icon} ${s.key}</option>`).join('')}
+              </select>
+
+              <div class="flex items-center gap-1.5">
+                ${t.remaining > 0 ? `<button type="button" onclick="openPaymentModal('${order.id}')" title="Ajouter un paiement" class="px-2.5 py-1.5 rounded-full bg-charcoal text-white text-[11px] font-bold hover:bg-zinc-800 transition">Payer</button>` : ''}
+                <a href="${waLink}" target="_blank" rel="noopener noreferrer" title="WhatsApp" class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 hover:bg-emerald-200 flex items-center justify-center transition">
+                  <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2m.01 1.67c2.2 0 4.26.86 5.82 2.42a8.225 8.225 0 0 1 2.41 5.83c0 4.54-3.7 8.23-8.24 8.23-1.48 0-2.93-.39-4.19-1.15l-.3-.17-3.12.82.83-3.04-.2-.32a8.188 8.188 0 0 1-1.26-4.38c.01-4.54 3.7-8.24 8.25-8.24m4.52 11.4c-.25-.12-1.47-.72-1.7-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.24-1.47-1.38-1.72-.14-.25-.02-.38.11-.51.11-.11.25-.29.37-.43.12-.15.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.15-1.18-.06-.1-.23-.16-.48-.29Z"/></svg>
+                </a>
+                <button type="button" onclick="openEditOrderModal('${order.id}')" title="Modifier" class="w-8 h-8 rounded-full bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center text-xs transition">✏️</button>
+                <button type="button" onclick="openDeleteModal('${order.id}')" title="Supprimer" class="w-8 h-8 rounded-full bg-rose-50 hover:bg-rose-100 flex items-center justify-center text-xs transition">🗑️</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function updateOrderStatus(orderId, newStatus) {
+      const ord = orders.find(o => o.id === orderId);
+      if (!ord) return;
+      ord.status = newStatus;
+      saveData();
+      renderAll();
+      showToast(`Statut mis à jour : ${newStatus}`);
+    }
+
+    // ==================== VUE 3 : RÉCAP ARTICLES ====================
+    function getRecapGroups() {
+      const groups = {};
+      let totalPieces = 0;
+
+      orders.forEach(order => {
+        if (currentRecapStatus === 'À commander' && order.status !== 'Achat programmé') return;
+        if (currentRecapStatus !== 'all' && currentRecapStatus !== 'À commander' && order.status !== currentRecapStatus) return;
+
+        (order.items || []).forEach(it => {
+          const name = (it.name || '').trim();
+          if (!name) return;
+          const variant = (it.variant || 'Standard').trim() || 'Standard';
+          const qty = Number(it.qty) || 0;
+          totalPieces += qty;
+
+          if (!groups[name]) {
+            groups[name] = { name, totalQty: 0, variants: {}, clients: [] };
+          }
+          groups[name].totalQty += qty;
+          groups[name].variants[variant] = (groups[name].variants[variant] || 0) + qty;
+          groups[name].clients.push({ name: order.clientName, qty, variant });
+        });
+      });
+
+      return {
+        list: Object.values(groups).sort((a, b) => b.totalQty - a.totalQty),
+        totalPieces
+      };
+    }
+
+    function renderRecap() {
+      const { list, totalPieces } = getRecapGroups();
+      document.getElementById('recapTotalPieces').textContent = `${totalPieces} pièce${totalPieces > 1 ? 's' : ''}`;
+      document.getElementById('recapTotalArticles').textContent = `${list.length} référence${list.length > 1 ? 's' : ''} distincte${list.length > 1 ? 's' : ''}`;
+
+      const container = document.getElementById('recapArticlesContainer');
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white/95 rounded-3xl p-8 text-center shadow-soft border border-white">
+            <p class="text-2xl mb-2">🛍️</p>
+            <p class="text-sm font-bold text-charcoal">Aucun article dans ce filtre</p>
+            <p class="text-xs text-zinc-500 mt-1">Change de statut ci-dessus pour voir tes autres commandes.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = list.map(g => {
+        const variantsText = Object.entries(g.variants).map(([v, q]) => `${escapeHtml(v)} : <strong>${q}</strong>`).join(' • ');
+        const clientsText = g.clients.map(c => `${escapeHtml(c.name.split(' ')[0])} ×${c.qty}`).join(', ');
+        return `
+          <article class="bg-white/95 rounded-3xl p-4 shadow-card border border-white space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="text-[15px] font-extrabold text-charcoal">${escapeHtml(g.name)}</h3>
+              <span class="px-3 py-1 rounded-full bg-charcoal text-white text-xs font-extrabold tabular-nums shrink-0">${g.totalQty} pcs</span>
+            </div>
+            <p class="text-xs text-zinc-600 bg-blush-50 rounded-xl px-3 py-2">
+              <span class="font-semibold text-charcoal">Variantes :</span> ${variantsText}
+            </p>
+            <p class="text-xs text-zinc-500 px-0.5">
+              <span class="font-semibold text-zinc-700">Clientes :</span> ${clientsText}
+            </p>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function copySupplierList() {
+      const { list, totalPieces } = getRecapGroups();
+      if (list.length === 0) {
+        showToast('Liste vide à copier');
+        return;
+      }
+      const label = currentRecapStatus === 'all' ? 'Tous les statuts' : currentRecapStatus;
+      let text = `📦 COMMANDE GROUPAGE - SinoNiger Import\nFiltre : ${label} (${totalPieces} pièces)\n------------------------\n`;
+      list.forEach((g, idx) => {
+        const vars = Object.entries(g.variants).map(([v, q]) => `${v}: ${q}`).join(' | ');
+        text += `${idx + 1}. ${g.name} — Total: ${g.totalQty} pcs\n   (${vars})\n`;
+      });
+      // Copie compatible iframe
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Liste fournisseur copiée !');
+      } catch (e) {
+        showToast('Copie impossible');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // ==================== MODAL AJOUT / ÉDITION COMMANDE ====================
+    function populateExistingClientsSelect() {
+      const select = document.getElementById('existingClientSelect');
+      const unique = {};
+      orders.forEach(o => {
+        const k = o.clientName.trim().toLowerCase();
+        if (!unique[k]) unique[k] = { name: o.clientName, phone: o.clientPhone };
+      });
+      select.innerHTML = `<option value="">+ Nouvelle cliente</option>` + Object.values(unique).map(c =>
+        `<option value="${escapeHtml(c.name)}||${escapeHtml(c.phone)}">${escapeHtml(c.name)} (${escapeHtml(c.phone)})</option>`
+      ).join('');
+    }
+
+    function addItemRow(data = {}) {
+      const container = document.getElementById('itemRowsContainer');
+      const row = document.createElement('div');
+      row.className = 'item-row bg-blush-50/75 rounded-2xl p-3 space-y-2.5 border border-black/[0.04] relative';
+      row.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <input type="text" class="item-name flex-1 bg-white rounded-xl border border-zinc-200 px-3 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-charcoal/20" placeholder="Nom de l'article *" required value="${escapeHtml(data.name || '')}" />
+          <button type="button" onclick="removeItemRow(this)" class="w-7 h-7 rounded-full bg-white text-rose-500 hover:bg-rose-100 text-xs font-bold flex items-center justify-center shrink-0">✕</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <input type="text" class="item-variant bg-white rounded-xl border border-zinc-200 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-charcoal/20" placeholder="Variante (taille, couleur)" value="${escapeHtml(data.variant || '')}" />
+          <div class="flex items-center justify-between bg-white rounded-xl border border-zinc-200 px-2 py-1">
+            <button type="button" onclick="stepQty(this, -1)" class="w-6 h-6 rounded-full bg-zinc-100 font-bold text-xs flex items-center justify-center">-</button>
+            <input type="number" min="1" class="item-qty w-10 text-center text-xs font-extrabold tabular-nums focus:outline-none" value="${Number(data.qty) || 1}" oninput="recalcModalTotals()" />
+            <button type="button" onclick="stepQty(this, 1)" class="w-6 h-6 rounded-full bg-zinc-100 font-bold text-xs flex items-center justify-center">+</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] text-zinc-500 font-semibold mb-0.5">Prix vente/u (FCFA) *</label>
+            <input type="number" min="0" step="100" required class="item-price w-full bg-white rounded-xl border border-zinc-200 px-2.5 py-1.5 text-xs font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-charcoal/20" placeholder="8500" value="${data.unitPrice !== undefined ? data.unitPrice : ''}" oninput="recalcModalTotals()" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-zinc-500 font-semibold mb-0.5">Gain/u (optionnel)</label>
+            <input type="number" min="0" step="100" class="item-profit w-full bg-white rounded-xl border border-zinc-200 px-2.5 py-1.5 text-xs font-bold text-emerald-700 tabular-nums focus:outline-none focus:ring-2 focus:ring-charcoal/20" placeholder="2000" value="${data.unitProfit !== undefined ? data.unitProfit : ''}" oninput="recalcModalTotals()" />
+          </div>
+        </div>
+      `;
+      container.appendChild(row);
+      recalcModalTotals();
+    }
+
+    function removeItemRow(btn) {
+      const container = document.getElementById('itemRowsContainer');
+      if (container.querySelectorAll('.item-row').length <= 1) {
+        showToast('Il faut au moins un article');
+        return;
+      }
+      btn.closest('.item-row').remove();
+      recalcModalTotals();
+    }
+
+    function stepQty(btn, delta) {
+      const input = btn.parentElement.querySelector('.item-qty');
+      input.value = Math.max(1, (Number(input.value) || 1) + delta);
+      recalcModalTotals();
+    }
+
+    function recalcModalTotals() {
+      let totalSale = 0;
+      let totalProfit = 0;
+      document.querySelectorAll('#itemRowsContainer .item-row').forEach(row => {
+        const qty = Number(row.querySelector('.item-qty').value) || 0;
+        const price = Number(row.querySelector('.item-price').value) || 0;
+        const profit = Number(row.querySelector('.item-profit').value) || 0;
+        totalSale += qty * price;
+        totalProfit += qty * profit;
+      });
+      const paid = Number(document.getElementById('paidAmountInput').value) || 0;
+      const remaining = Math.max(0, totalSale - paid);
+
+      document.getElementById('modalTotalSale').textContent = formatFCFA(totalSale);
+      document.getElementById('modalTotalProfit').textContent = '+' + formatFCFA(totalProfit);
+      document.getElementById('modalRemaining').textContent = formatFCFA(remaining);
+    }
+
+    function openNewOrderModal() {
+      populateExistingClientsSelect();
+      document.getElementById('orderModalTitle').textContent = 'Nouvelle Commande';
+      document.getElementById('editOrderId').value = '';
+      document.getElementById('existingClientSelect').value = '';
+      document.getElementById('clientNameInput').value = '';
+      document.getElementById('clientPhoneInput').value = '';
+      document.getElementById('paidAmountInput').value = 0;
+      document.getElementById('paymentMethodInput').value = 'Airtel Money';
+      document.getElementById('orderStatusInput').value = 'Achat programmé';
+      document.getElementById('itemRowsContainer').innerHTML = '';
+      addItemRow();
+      document.getElementById('orderModal').classList.remove('hidden');
+    }
+
+    function openEditOrderModal(orderId) {
+      const ord = orders.find(o => o.id === orderId);
+      if (!ord) return;
+      populateExistingClientsSelect();
+      document.getElementById('orderModalTitle').textContent = 'Modifier la Commande';
+      document.getElementById('editOrderId').value = ord.id;
+      document.getElementById('existingClientSelect').value = '';
+      document.getElementById('clientNameInput').value = ord.clientName;
+      document.getElementById('clientPhoneInput').value = ord.clientPhone;
+      document.getElementById('paidAmountInput').value = ord.paidAmount || 0;
+      document.getElementById('paymentMethodInput').value = ord.paymentMethod || 'Airtel Money';
+      document.getElementById('orderStatusInput').value = ord.status || 'Achat programmé';
+      document.getElementById('itemRowsContainer').innerHTML = '';
+      (ord.items || []).forEach(it => addItemRow(it));
+      recalcModalTotals();
+      document.getElementById('orderModal').classList.remove('hidden');
+    }
+
+    function closeOrderModal() {
+      document.getElementById('orderModal').classList.add('hidden');
+    }
+
+    // ==================== MODAL PAIEMENT RAPIDE ====================
+    function openPaymentModal(orderId) {
+      const ord = orders.find(o => o.id === orderId);
+      if (!ord) return;
+      const t = getOrderTotals(ord);
+      document.getElementById('payOrderId').value = ord.id;
+      document.getElementById('payModalClient').textContent = ord.clientName;
+      document.getElementById('payModalTotal').textContent = formatFCFA(t.totalSale);
+      document.getElementById('payModalRemaining').textContent = formatFCFA(t.remaining);
+      document.getElementById('quickPayAmount').value = t.remaining;
+      document.getElementById('paymentModal').classList.remove('hidden');
+    }
+
+    function closePaymentModal() {
+      document.getElementById('paymentModal').classList.add('hidden');
+    }
+
+    // ==================== MODAL SUPPRESSION ====================
+    function openDeleteModal(orderId) {
+      const ord = orders.find(o => o.id === orderId);
+      if (!ord) return;
+      document.getElementById('deleteOrderId').value = ord.id;
+      document.getElementById('deleteModalText').textContent = `Supprimer la commande de ${ord.clientName} ?`;
+      document.getElementById('deleteModal').classList.remove('hidden');
+    }
+
+    function closeDeleteModal() {
+      document.getElementById('deleteModal').classList.add('hidden');
+    }
+
+    // ==================== INITIALISATION & ÉVÉNEMENTS ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadData();
+      updateOnlineStatus();
+      window.addEventListener('online', updateOnlineStatus);
+      window.addEventListener('offline', updateOnlineStatus);
+
+      // Onglets
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Taux de change
+      document.getElementById('rateInput').addEventListener('input', e => {
+        localStorage.setItem(RATE_KEY, e.target.value);
+      });
+
+      // Filtres commandes
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => setOrderFilter(btn.dataset.filter));
+      });
+      document.getElementById('searchOrdersInput').addEventListener('input', renderOrders);
+
+      // Filtres récap articles
+      document.querySelectorAll('.recap-status-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentRecapStatus = btn.dataset.recapStatus;
+          document.querySelectorAll('.recap-status-btn').forEach(b => {
+            if (b.dataset.recapStatus === currentRecapStatus) {
+              b.className = 'recap-status-btn px-3 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap bg-charcoal text-white transition';
+            } else {
+              b.className = 'recap-status-btn px-3 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap bg-zinc-100 text-zinc-700 transition';
+            }
+          });
+          renderRecap();
+        });
+      });
+      document.getElementById('copySupplierBtn').addEventListener('click', copySupplierList);
+
+      // Ouverture modal nouvelle commande
+      document.getElementById('openNewOrderBtn').addEventListener('click', openNewOrderModal);
+      document.getElementById('addItemRowBtn').addEventListener('click', () => addItemRow());
+      document.getElementById('paidAmountInput').addEventListener('input', recalcModalTotals);
+
+      // Sélection cliente existante
+      document.getElementById('existingClientSelect').addEventListener('change', e => {
+        if (!e.target.value) return;
+        const [name, phone] = e.target.value.split('||');
+        document.getElementById('clientNameInput').value = name || '';
+        document.getElementById('clientPhoneInput').value = phone || '';
+      });
+
+      // Soumission formulaire commande
+      document.getElementById('orderForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const editId = document.getElementById('editOrderId').value;
+        const clientName = document.getElementById('clientNameInput').value.trim();
+        const clientPhone = document.getElementById('clientPhoneInput').value.trim();
+        const paidAmount = Number(document.getElementById('paidAmountInput').value) || 0;
+        const paymentMethod = document.getElementById('paymentMethodInput').value;
+        const status = document.getElementById('orderStatusInput').value;
+
+        const items = [];
+        document.querySelectorAll('#itemRowsContainer .item-row').forEach(row => {
+          const name = row.querySelector('.item-name').value.trim();
+          const variant = row.querySelector('.item-variant').value.trim();
+          const qty = Number(row.querySelector('.item-qty').value) || 1;
+          const unitPrice = Number(row.querySelector('.item-price').value) || 0;
+          const unitProfit = Number(row.querySelector('.item-profit').value) || 0;
+          if (name) items.push({ name, variant, qty, unitPrice, unitProfit });
+        });
+
+        if (!clientName || items.length === 0) {
+          showToast('Veuillez remplir le nom et au moins un article');
+          return;
+        }
+
+        if (editId) {
+          const idx = orders.findIndex(o => o.id === editId);
+          if (idx !== -1) {
+            orders[idx] = { ...orders[idx], clientName, clientPhone, items, paidAmount, paymentMethod, status };
+          }
+          showToast('Commande mise à jour !');
+        } else {
+          orders.unshift({
+            id: 'ord-' + Date.now(),
+            clientName,
+            clientPhone,
+            items,
+            paidAmount,
+            paymentMethod,
+            status,
+            createdAt: Date.now()
+          });
+          showToast('Nouvelle commande ajoutée !');
+        }
+
+        saveData();
+        closeOrderModal();
+        renderAll();
+      });
+
+      // Paiement rapide
+      document.getElementById('payAllBtn').addEventListener('click', () => {
+        const ord = orders.find(o => o.id === document.getElementById('payOrderId').value);
+        if (!ord) return;
+        document.getElementById('quickPayAmount').value = getOrderTotals(ord).remaining;
+      });
+
+      document.getElementById('confirmPayBtn').addEventListener('click', () => {
+        const id = document.getElementById('payOrderId').value;
+        const add = Number(document.getElementById('quickPayAmount').value) || 0;
+        const ord = orders.find(o => o.id === id);
+        if (!ord || add <= 0) return;
+        const t = getOrderTotals(ord);
+        ord.paidAmount = Math.min(t.totalSale, (Number(ord.paidAmount) || 0) + add);
+        saveData();
+        closePaymentModal();
+        renderAll();
+        showToast('Paiement enregistré !');
+      });
+
+      // Confirmation suppression
+      document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+        const id = document.getElementById('deleteOrderId').value;
+        orders = orders.filter(o => o.id !== id);
+        saveData();
+        closeDeleteModal();
+        renderAll();
+        showToast('Commande supprimée');
+      });
+
+      // Démarrer sur Tableau de bord
+      switchTab('dashboard');
+    });
+  </script>
+</body>
+</html>
